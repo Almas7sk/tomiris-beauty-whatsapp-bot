@@ -1,3 +1,7 @@
 name = "salon-bot"
 main = "server.js"
 compatibility_date = "2026-12-24"
+
+[[kv_namespaces]]
+binding = "STATE"
+id = "4c4bc52e47a9448ea4a465be5b1d391b"
