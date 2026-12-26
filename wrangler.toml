@@ -5,3 +5,43 @@ compatibility_date = "2026-12-24"
 [[kv_namespaces]]
 binding = "STATE"
 id = "4c4bc52e47a9448ea4a465be5b1d391b"
+
+[[durable_objects.bindings]]
+name = "CHATS"
+class_name = "Chat"
+
+[[migrations]]
+tag = "chat-v1"
+new_sqlite_classes = ["Chat"]
+
+[build]
+command = '''
+node --input-type=module <<'TEST'
+import assert from 'node:assert/strict'
+import {readFileSync} from 'node:fs'
+const {Chat}=await import('data:text/javascript;base64,'+readFileSync('server.js').toString('base64'))
+let record,n=0,count=0
+const ctx={blockConcurrencyWhile:f=>f(),storage:{get:()=>structuredClone(record),put:(_,r)=>record=structuredClone(r)}}
+async function step(t,expected,id=++n){
+ const res=await new Chat(ctx,{STATE:{get:()=>null}}).fetch({json:()=>({text:String(t),from:'test',id})})
+ const data=await res.json()
+ assert.equal(record.state.step,expected)
+ return data
+}
+for(const lang of [1,2]){
+ await step('Привет',undefined);await step(lang,'menu');assert.match((await step(3,'menu')).text,/Чехов/);await step(0,'menu');await step(4,undefined);await step(lang,'menu')
+ for(const route of [1,2])for(let s=1;s<=5;s++)for(let d=1;d<=7;d++)for(let i=1;i<=21;i++){
+  const menu=await step(route,'price');assert.equal(await step(route,'price',n),null)
+  const dates=await step(s,'date');const times=await step(d,'time');const name=await step(i,'name')
+  const time=String(9+Math.floor((i-1)/2)).padStart(2,'0')+(i%2?':00':':30')
+  assert.ok(times.text.includes(i+'. '+time)&&name.text.includes(time)&&name.text.includes(lang===1?'имя':'Атыңызды'))
+  const {booking:b}=await step('Алия','menu');assert.equal(b.time,time);assert.equal(b.name,'Алия');assert.ok(dates.text.includes(d+'. '+b.date)&&menu.text.includes(s+' — '+b.service));count++
+ }
+ for(const [i,key] of ['price','date','time','name'].entries()){
+  for(const k of ['price','date','time','name'].slice(0,i+1))await step(2,k)
+  await step(99,key);await step(0,'menu')
+ }
+}
+console.log('CHAT TESTS PASSED',count)
+TEST
+'''
